@@ -12,11 +12,11 @@
     "@vitejs/devtools": "^0.8.3",
     "@vitejs/devtools-rolldown": "^0.8.3",
     "@vitejs/devtools-vite": "^0.8.3",
-    "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.0"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }
