@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 
-import CashierDashboard from './CashierDashboard'
-import OwnerDashboard from './OwnerDashboard'
+import CashierDashboard from './cashierdashboard.jsx'
+import OwnerDashboard from './ownerdashboard.jsx'
 import { T, font } from './theme'
 
 function App() {
