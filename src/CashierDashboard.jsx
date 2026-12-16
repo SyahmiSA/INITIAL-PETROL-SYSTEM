@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { T, font } from './theme'
@@ -27,39 +28,206 @@ const localDate = () => {
 }
 
 const styles = {
-  page: { minHeight: '100vh', background: T.cream, color: T.ink, fontFamily: font },
-  header: { background: `linear-gradient(135deg, ${T.greenDark}, #2d6148)`, color: T.card, padding: '22px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  container: { maxWidth: 1100, margin: '0 auto', padding: 24 },
-  card: { background: T.card, padding: 26, borderRadius: 20, marginBottom: 22, border: `1px solid ${T.line}`, boxShadow: T.shadow },
-  title: { marginTop: 0, marginBottom: 16, color: T.greenDark },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 },
-  field: { display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 14 },
-  label: { fontWeight: 700, fontSize: 14, color: '#3b5546' },
-  input: { width: '100%', boxSizing: 'border-box', padding: '12px 14px', border: '1.5px solid #cfdcc9', borderRadius: 12, fontSize: 15, background: '#fffdf7', color: T.ink },
-  button: { border: 'none', borderRadius: 12, padding: '13px 22px', background: T.green, color: T.card, fontWeight: 700, cursor: 'pointer', fontSize: 15 },
-  secondaryButton: { border: 'none', borderRadius: 12, padding: '10px 18px', background: T.greenDark, color: T.card, fontWeight: 700, cursor: 'pointer' },
-  dangerButton: { border: 'none', borderRadius: 12, padding: '13px 22px', background: '#a4473d', color: T.card, fontWeight: 700, cursor: 'pointer', fontSize: 15 },
-  disabled: { opacity: 0.6, cursor: 'not-allowed' },
-  message: { padding: 14, borderRadius: 12, marginBottom: 18, background: T.mint, color: T.greenDark, border: '1px solid #cfdcc9' },
-  error: { padding: 14, borderRadius: 12, marginBottom: 18, background: '#f6dedb', color: '#8a2f27', border: '1px solid #e8bcb7' },
-  tableWrap: { width: '100%', overflowX: 'auto', marginTop: 16, border: `1px solid ${T.line}`, borderRadius: 14 },
-  table: { width: '100%', borderCollapse: 'collapse', minWidth: 750 },
-  th: { textAlign: 'left', padding: 13, background: T.mint, color: T.greenDark, borderBottom: `1px solid ${T.line}`, fontSize: 13 },
-  td: { padding: 13, borderBottom: `1px solid ${T.line}`, fontSize: 14 },
-  summary: { background: T.mint, color: T.greenDark, padding: 16, borderRadius: 14, marginTop: 12, lineHeight: 1.8 },
-  chartBox: { background: T.cream, border: `1px solid ${T.line}`, padding: 20, borderRadius: 16, marginTop: 18 },
-  chartRow: { marginTop: 14 },
-  chartHead: { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 14, marginBottom: 6 },
-  chartTrack: { width: '100%', height: 10, background: T.line, borderRadius: 20, overflow: 'hidden' },
-  chartFill: { height: '100%', background: T.green, borderRadius: 20 },
+  page: {
+    minHeight: '100vh',
+    background: T.cream,
+    color: T.ink,
+    fontFamily: font,
+  },
+  header: {
+    background: `linear-gradient(135deg, ${T.greenDark}, #2d6148)`,
+    color: T.card,
+    padding: '22px 32px',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  container: {
+    maxWidth: 1100,
+    margin: '0 auto',
+    padding: 24,
+  },
+  card: {
+    background: T.card,
+    padding: 26,
+    borderRadius: 20,
+    marginBottom: 22,
+    border: `1px solid ${T.line}`,
+    boxShadow: T.shadow,
+  },
+  title: {
+    marginTop: 0,
+    marginBottom: 16,
+    color: T.greenDark,
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gap: 16,
+  },
+  field: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 7,
+    marginBottom: 14,
+  },
+  label: {
+    fontWeight: 700,
+    fontSize: 14,
+    color: '#3b5546',
+  },
+  input: {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '12px 14px',
+    border: '1.5px solid #cfdcc9',
+    borderRadius: 12,
+    fontSize: 15,
+    background: '#fffdf7',
+    color: T.ink,
+  },
+  button: {
+    border: 'none',
+    borderRadius: 12,
+    padding: '13px 22px',
+    background: T.green,
+    color: T.card,
+    fontWeight: 700,
+    cursor: 'pointer',
+    fontSize: 15,
+  },
+  secondaryButton: {
+    border: 'none',
+    borderRadius: 12,
+    padding: '10px 18px',
+    background: T.greenDark,
+    color: T.card,
+    fontWeight: 700,
+    cursor: 'pointer',
+  },
+  dangerButton: {
+    border: 'none',
+    borderRadius: 12,
+    padding: '13px 22px',
+    background: '#a4473d',
+    color: T.card,
+    fontWeight: 700,
+    cursor: 'pointer',
+    fontSize: 15,
+  },
+  disabled: {
+    opacity: 0.6,
+    cursor: 'not-allowed',
+  },
+  message: {
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 18,
+    background: T.mint,
+    color: T.greenDark,
+    border: '1px solid #cfdcc9',
+  },
+  error: {
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 18,
+    background: '#f6dedb',
+    color: '#8a2f27',
+    border: '1px solid #e8bcb7',
+  },
+  tableWrap: {
+    width: '100%',
+    overflowX: 'auto',
+    marginTop: 16,
+    border: `1px solid ${T.line}`,
+    borderRadius: 14,
+  },
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+    minWidth: 750,
+  },
+  th: {
+    textAlign: 'left',
+    padding: 13,
+    background: T.mint,
+    color: T.greenDark,
+    borderBottom: `1px solid ${T.line}`,
+    fontSize: 13,
+  },
+  td: {
+    padding: 13,
+    borderBottom: `1px solid ${T.line}`,
+    fontSize: 14,
+  },
+  summary: {
+    background: T.mint,
+    color: T.greenDark,
+    padding: 16,
+    borderRadius: 14,
+    marginTop: 12,
+    lineHeight: 1.8,
+  },
+  chartBox: {
+    background: T.cream,
+    border: `1px solid ${T.line}`,
+    padding: 20,
+    borderRadius: 16,
+    marginTop: 18,
+  },
+  chartRow: {
+    marginTop: 14,
+  },
+  chartHead: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    gap: 10,
+    fontSize: 14,
+    marginBottom: 6,
+  },
+  chartTrack: {
+    width: '100%',
+    height: 10,
+    background: T.line,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  chartFill: {
+    height: '100%',
+    background: T.green,
+    borderRadius: 20,
+  },
+  sectionHeading: {
+    background: T.mint,
+    padding: '12px 16px',
+    borderRadius: 12,
+    color: T.greenDark,
+    marginTop: 20,
+    marginBottom: 16,
+  },
+  totalBox: {
+    background: T.greenDark,
+    color: T.card,
+    padding: 22,
+    borderRadius: 16,
+    marginTop: 20,
+  },
 }
 
 function ExpenseCategoryChart({ expenses, total }) {
   const rows = Object.values(
     expenses.reduce((acc, item) => {
       const name = item.category || 'Uncategorized'
-      acc[name] = acc[name] || { name, total: 0 }
+
+      acc[name] = acc[name] || {
+        name,
+        total: 0,
+      }
+
       acc[name].total += Number(item.amount || 0)
+
       return acc
     }, {})
   ).sort((a, b) => b.total - a.total)
@@ -69,16 +237,28 @@ function ExpenseCategoryChart({ expenses, total }) {
   return (
     <div style={styles.chartBox}>
       <h3>Expenses by Category</h3>
+
       {rows.map((row) => {
-        const percent = total > 0 ? (row.total / total) * 100 : 0
+        const percent = total > 0
+          ? (row.total / total) * 100
+          : 0
+
         return (
           <div key={row.name} style={styles.chartRow}>
             <div style={styles.chartHead}>
               <strong>{row.name}</strong>
-              <strong>{money(row.total)} ({percent.toFixed(0)}%)</strong>
+              <strong>
+                {money(row.total)} ({percent.toFixed(0)}%)
+              </strong>
             </div>
+
             <div style={styles.chartTrack}>
-              <div style={{ ...styles.chartFill, width: `${percent}%` }} />
+              <div
+                style={{
+                  ...styles.chartFill,
+                  width: `${percent}%`,
+                }}
+              />
             </div>
           </div>
         )
@@ -97,27 +277,30 @@ export default function CashierDashboard({ profile, handleLogout }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  // Open shift form
+  // OPEN SHIFT FORM
   const [shiftType, setShiftType] = useState('morning')
   const [openingCash, setOpeningCash] = useState('')
 
-  // Expense form
+  // EXPENSE FORM
   const [description, setDescription] = useState('')
   const [expenseAmount, setExpenseAmount] = useState('')
   const [expenseCategory, setExpenseCategory] = useState('General')
   const [paymentMethod, setPaymentMethod] = useState('cash')
 
-  // Expense editing
+  // EXPENSE EDITING
   const [editingExpenseId, setEditingExpenseId] = useState(null)
 
-  // Close shift form
-  const [cashSales, setCashSales] = useState('')
-  const [cardSales, setCardSales] = useState('')
-  const [ewalletSales, setEwalletSales] = useState('')
-  const [othersSales, setOthersSales] = useState('')
+  // NEW CLOSE SHIFT SALES FORM
+  const [counterCashSales, setCounterCashSales] = useState('')
+  const [counterCardSales, setCounterCardSales] = useState('')
+  const [pumpCardSales, setPumpCardSales] = useState('')
+  const [pumpSetelSales, setPumpSetelSales] = useState('')
+  const [otherSales, setOtherSales] = useState('')
+
   const [actualCash, setActualCash] = useState('')
   const [closingNotes, setClosingNotes] = useState('')
 
+  // LOAD CASHIER DATA
   const loadData = useCallback(async () => {
     if (!profile?.id) return
 
@@ -174,23 +357,36 @@ export default function CashierDashboard({ profile, handleLogout }) {
     loadData()
   }, [loadData])
 
-  // ===== OPEN SHIFT =====
+  // OPEN SHIFT
   const openShift = async (event) => {
     event.preventDefault()
     setMessage('')
     setError('')
 
-    const normalizedShiftType = String(shiftType || '').trim().toLowerCase()
-    const allowedShiftTypes = ['morning', 'evening', 'night']
+    const normalizedShiftType = String(shiftType || '')
+      .trim()
+      .toLowerCase()
+
+    const allowedShiftTypes = [
+      'morning',
+      'evening',
+      'night',
+    ]
 
     if (!allowedShiftTypes.includes(normalizedShiftType)) {
-      setError('Invalid shift type. Please select Morning, Evening or Night.')
+      setError(
+        'Invalid shift type. Please select Morning, Evening or Night.'
+      )
       return
     }
 
     const openingAmount = Number(openingCash)
 
-    if (openingCash === '' || !Number.isFinite(openingAmount) || openingAmount < 0) {
+    if (
+      openingCash === '' ||
+      !Number.isFinite(openingAmount) ||
+      openingAmount < 0
+    ) {
       setError('Please enter a valid opening cash amount.')
       return
     }
@@ -226,7 +422,7 @@ export default function CashierDashboard({ profile, handleLogout }) {
     }
   }
 
-  // ===== ADD / EDIT EXPENSE =====
+  // RESET EXPENSE FORM
   const resetExpenseForm = () => {
     setDescription('')
     setExpenseAmount('')
@@ -235,6 +431,7 @@ export default function CashierDashboard({ profile, handleLogout }) {
     setEditingExpenseId(null)
   }
 
+  // ADD / EDIT EXPENSE
   const addExpense = async (event) => {
     event.preventDefault()
     setMessage('')
@@ -252,7 +449,11 @@ export default function CashierDashboard({ profile, handleLogout }) {
       return
     }
 
-    if (expenseAmount === '' || !Number.isFinite(amount) || amount <= 0) {
+    if (
+      expenseAmount === '' ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
       setError('Please enter a valid expense amount.')
       return
     }
@@ -278,7 +479,9 @@ export default function CashierDashboard({ profile, handleLogout }) {
         if (updateError) throw updateError
 
         if (!data) {
-          throw new Error('Expense could not be updated. Make sure the shift is still open.')
+          throw new Error(
+            'Expense could not be updated. Make sure the shift is still open.'
+          )
         }
 
         setMessage('Expense updated successfully!')
@@ -309,6 +512,7 @@ export default function CashierDashboard({ profile, handleLogout }) {
     }
   }
 
+  // START EDIT EXPENSE
   const startEditExpense = (item) => {
     setEditingExpenseId(item.id)
     setDescription(item.description || '')
@@ -319,16 +523,20 @@ export default function CashierDashboard({ profile, handleLogout }) {
     setMessage('Editing expense. Make your changes below.')
     setError('')
 
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    })
   }
 
+  // CANCEL EDIT EXPENSE
   const cancelEditExpense = () => {
     resetExpenseForm()
     setMessage('Expense editing cancelled.')
     setError('')
   }
 
-  // ===== REMOVE EXPENSE =====
+  // REMOVE EXPENSE
   const removeExpense = async (item) => {
     const confirmed = window.confirm(
       `Are you sure you want to permanently remove this expense?\n\n` +
@@ -356,7 +564,9 @@ export default function CashierDashboard({ profile, handleLogout }) {
       if (deleteError) throw deleteError
 
       if (!data) {
-        throw new Error('Expense could not be removed. Make sure the shift is still open.')
+        throw new Error(
+          'Expense could not be removed. Make sure the shift is still open.'
+        )
       }
 
       if (editingExpenseId === item.id) {
@@ -373,7 +583,18 @@ export default function CashierDashboard({ profile, handleLogout }) {
     }
   }
 
-  // ===== CLOSE SHIFT =====
+  // RESET CLOSE SHIFT FORM
+  const resetClosingForm = () => {
+    setCounterCashSales('')
+    setCounterCardSales('')
+    setPumpCardSales('')
+    setPumpSetelSales('')
+    setOtherSales('')
+    setActualCash('')
+    setClosingNotes('')
+  }
+
+  // CLOSE SHIFT
   const closeShift = async (event) => {
     event.preventDefault()
     setMessage('')
@@ -384,28 +605,67 @@ export default function CashierDashboard({ profile, handleLogout }) {
       return
     }
 
-    const cash = Number(cashSales || 0)
-    const card = Number(cardSales || 0)
-    const ewallet = Number(ewalletSales || 0)
-    const others = Number(othersSales || 0)
+    const counterCash = Number(counterCashSales || 0)
+    const counterCard = Number(counterCardSales || 0)
+    const pumpCard = Number(pumpCardSales || 0)
+    const pumpSetel = Number(pumpSetelSales || 0)
+    const other = Number(otherSales || 0)
     const actual = Number(actualCash)
 
-    const amounts = [cash, card, ewallet, others, actual]
+    const amounts = [
+      counterCash,
+      counterCard,
+      pumpCard,
+      pumpSetel,
+      other,
+      actual,
+    ]
 
-    if (actualCash === '' || amounts.some((value) => !Number.isFinite(value) || value < 0)) {
-      setError('Please enter valid sales and actual cash amounts.')
+    if (
+      actualCash === '' ||
+      amounts.some(
+        (value) => !Number.isFinite(value) || value < 0
+      )
+    ) {
+      setError(
+        'Please enter valid sales and actual cash amounts.'
+      )
       return
     }
 
+    // ONLY CASH EXPENSES ARE DEDUCTED FROM CASH
     const cashExpenses = expenses
-      .filter((item) => String(item.payment_method || 'cash').toLowerCase() === 'cash')
-      .reduce((total, item) => total + Number(item.amount || 0), 0)
+      .filter(
+        (item) =>
+          String(item.payment_method || 'cash').toLowerCase() === 'cash'
+      )
+      .reduce(
+        (total, item) => total + Number(item.amount || 0),
+        0
+      )
 
-    const expected = Number(shift.opening_cash || 0) + cash - cashExpenses
+    // EXPECTED CASH
+    const expected =
+      Number(shift.opening_cash || 0) +
+      counterCash -
+      cashExpenses
+
     const difference = actual - expected
 
+    // TOTAL SALES
+    const totalSales =
+      counterCash +
+      counterCard +
+      pumpCard +
+      pumpSetel +
+      other
+
     const confirmed = window.confirm(
-      `Close this shift?\n\nExpected cash: ${money(expected)}\nActual cash: ${money(actual)}\nDifference: ${money(difference)}`
+      `Close this shift?\n\n` +
+      `Total Sales: ${money(totalSales)}\n` +
+      `Expected Cash: ${money(expected)}\n` +
+      `Actual Cash: ${money(actual)}\n` +
+      `Difference: ${money(difference)}`
     )
 
     if (!confirmed) return
@@ -413,14 +673,25 @@ export default function CashierDashboard({ profile, handleLogout }) {
     setBusy(true)
 
     try {
+      // SAVE CLOSING RECORD
       const { error: closingError } = await supabase
         .from('shift_closings')
         .insert({
           shift_id: shift.id,
-          cash_sales: cash,
-          card_sales: card,
-          ewallet_sales: ewallet,
-          others_sales: others,
+
+          // NEW DETAILED SALES COLUMNS
+          counter_cash_sales: counterCash,
+          counter_card_sales: counterCard,
+          pump_card_sales: pumpCard,
+          pump_setel_sales: pumpSetel,
+          other_sales: other,
+
+          // OLD COLUMNS KEPT FOR EXISTING REPORTS
+          cash_sales: counterCash,
+          card_sales: counterCard + pumpCard,
+          ewallet_sales: pumpSetel,
+          others_sales: other,
+
           cash_paid_out: cashExpenses,
           expected_cash: expected,
           actual_cash: actual,
@@ -430,17 +701,19 @@ export default function CashierDashboard({ profile, handleLogout }) {
 
       if (closingError) throw closingError
 
-      const { data: updatedShift, error: updateError } = await supabase
-        .from('shifts')
-        .update({
-          status: 'closed',
-          closed_at: new Date().toISOString(),
-        })
-        .eq('id', shift.id)
-        .eq('cashier_id', profile.id)
-        .eq('status', 'open')
-        .select('id')
-        .maybeSingle()
+      // UPDATE SHIFT STATUS
+      const { data: updatedShift, error: updateError } =
+        await supabase
+          .from('shifts')
+          .update({
+            status: 'closed',
+            closed_at: new Date().toISOString(),
+          })
+          .eq('id', shift.id)
+          .eq('cashier_id', profile.id)
+          .eq('status', 'open')
+          .select('id')
+          .maybeSingle()
 
       if (updateError) throw updateError
 
@@ -450,13 +723,11 @@ export default function CashierDashboard({ profile, handleLogout }) {
         )
       }
 
-      setCashSales('')
-      setCardSales('')
-      setEwalletSales('')
-      setOthersSales('')
-      setActualCash('')
-      setClosingNotes('')
-      setMessage(`Shift closed successfully. Cash difference: ${money(difference)}`)
+      resetClosingForm()
+
+      setMessage(
+        `Shift closed successfully. Total Sales: ${money(totalSales)}. Cash Difference: ${money(difference)}`
+      )
 
       await loadData()
     } catch (err) {
@@ -467,25 +738,72 @@ export default function CashierDashboard({ profile, handleLogout }) {
     }
   }
 
-  // ===== LOADING SCREEN =====
+  // LOADING SCREEN
   if (loading) {
     return (
-      <div style={{ ...styles.page, display: 'grid', placeItems: 'center' }}>
+      <div
+        style={{
+          ...styles.page,
+          display: 'grid',
+          placeItems: 'center',
+        }}
+      >
         <h2>Loading Cashier Dashboard...</h2>
       </div>
     )
   }
 
-  // ===== DASHBOARD =====
+  // EXPENSE TOTALS
   const cashExpenses = expenses
-    .filter((item) => String(item.payment_method || 'cash').toLowerCase() === 'cash')
-    .reduce((total, item) => total + Number(item.amount || 0), 0)
+    .filter(
+      (item) =>
+        String(item.payment_method || 'cash').toLowerCase() === 'cash'
+    )
+    .reduce(
+      (total, item) => total + Number(item.amount || 0),
+      0
+    )
 
-  const totalExpenses = expenses.reduce((total, item) => total + Number(item.amount || 0), 0)
+  const totalExpenses = expenses.reduce(
+    (total, item) => total + Number(item.amount || 0),
+    0
+  )
 
-  const moneyField = (label, value, setter, extra = {}) => (
+  // SALES CALCULATIONS
+  const previewCounterCash = Number(counterCashSales || 0)
+  const previewCounterCard = Number(counterCardSales || 0)
+  const previewPumpCard = Number(pumpCardSales || 0)
+  const previewPumpSetel = Number(pumpSetelSales || 0)
+  const previewOther = Number(otherSales || 0)
+
+  const totalSales =
+    previewCounterCash +
+    previewCounterCard +
+    previewPumpCard +
+    previewPumpSetel +
+    previewOther
+
+  const expectedCash = shift
+    ? Number(shift.opening_cash || 0) +
+      previewCounterCash -
+      cashExpenses
+    : 0
+
+  const previewDifference =
+    actualCash === ''
+      ? null
+      : Number(actualCash) - expectedCash
+
+  // REUSABLE MONEY INPUT
+  const moneyField = (
+    label,
+    value,
+    setter,
+    extra = {}
+  ) => (
     <div style={styles.field}>
       <label style={styles.label}>{label}</label>
+
       <input
         style={styles.input}
         type="number"
@@ -499,17 +817,26 @@ export default function CashierDashboard({ profile, handleLogout }) {
     </div>
   )
 
+  // DASHBOARD
   return (
     <div style={styles.page}>
       <header style={styles.header}>
         <div>
-          <h2 style={{ margin: 0, color: T.card }}>Cashier Dashboard</h2>
-          <div style={{ marginTop: 6 }}>Welcome, {profile?.full_name || 'Cashier'}</div>
+          <h2 style={{ margin: 0, color: T.card }}>
+            Cashier Dashboard
+          </h2>
+
+          <div style={{ marginTop: 6 }}>
+            Welcome, {profile?.full_name || 'Cashier'}
+          </div>
         </div>
 
         <button
           type="button"
-          style={{ ...styles.secondaryButton, background: 'rgba(255,250,240,0.18)' }}
+          style={{
+            ...styles.secondaryButton,
+            background: 'rgba(255,250,240,0.18)',
+          }}
           onClick={handleLogout}
         >
           Logout
@@ -517,36 +844,64 @@ export default function CashierDashboard({ profile, handleLogout }) {
       </header>
 
       <main style={styles.container}>
-        {message && <div style={styles.message}>{message}</div>}
-        {error && <div style={styles.error}>{error}</div>}
+        {message && (
+          <div style={styles.message}>{message}</div>
+        )}
+
+        {error && (
+          <div style={styles.error}>{error}</div>
+        )}
 
         {!shift ? (
+          // OPEN NEW SHIFT
           <section style={styles.card}>
             <h2 style={styles.title}>Open New Shift</h2>
-            <p>Enter your shift details and opening cash amount.</p>
+
+            <p>
+              Enter your shift details and opening cash amount.
+            </p>
 
             <form onSubmit={openShift}>
               <div style={styles.grid}>
                 <div style={styles.field}>
                   <label style={styles.label}>Shift Type</label>
+
                   <select
                     style={styles.input}
                     value={shiftType}
-                    onChange={(event) => setShiftType(event.target.value.toLowerCase())}
+                    onChange={(event) =>
+                      setShiftType(event.target.value.toLowerCase())
+                    }
                     required
                   >
                     {SHIFT_TYPES.map((item) => (
-                      <option key={item.value} value={item.value}>{item.label}</option>
+                      <option
+                        key={item.value}
+                        value={item.value}
+                      >
+                        {item.label}
+                      </option>
                     ))}
                   </select>
                 </div>
 
-                {moneyField('Opening Cash (RM)', openingCash, setOpeningCash, { placeholder: 'Example: 200', required: true })}
+                {moneyField(
+                  'Opening Cash (RM)',
+                  openingCash,
+                  setOpeningCash,
+                  {
+                    placeholder: 'Example: 200',
+                    required: true,
+                  }
+                )}
               </div>
 
               <button
                 type="submit"
-                style={{ ...styles.button, ...(busy ? styles.disabled : {}) }}
+                style={{
+                  ...styles.button,
+                  ...(busy ? styles.disabled : {}),
+                }}
                 disabled={busy}
               >
                 {busy ? 'Opening Shift...' : 'Open Shift'}
@@ -555,22 +910,28 @@ export default function CashierDashboard({ profile, handleLogout }) {
           </section>
         ) : (
           <>
+            {/* CURRENT SHIFT */}
             <section style={styles.card}>
               <h2 style={styles.title}>Current Shift</h2>
 
               <div style={styles.grid}>
                 <div>
                   <div style={styles.label}>Shift Type</div>
-                  <h3 style={{ textTransform: 'capitalize' }}>{shift.shift_type}</h3>
+                  <h3 style={{ textTransform: 'capitalize' }}>
+                    {shift.shift_type}
+                  </h3>
                 </div>
+
                 <div>
                   <div style={styles.label}>Opening Cash</div>
                   <h3>{money(shift.opening_cash)}</h3>
                 </div>
+
                 <div>
                   <div style={styles.label}>Shift Date</div>
                   <h3>{shift.shift_date}</h3>
                 </div>
+
                 <div>
                   <div style={styles.label}>Status</div>
                   <h3 style={{ color: T.green }}>OPEN</h3>
@@ -578,8 +939,11 @@ export default function CashierDashboard({ profile, handleLogout }) {
               </div>
             </section>
 
+            {/* ADD / EDIT EXPENSE */}
             <section style={styles.card}>
-              <h2 style={styles.title}>{editingExpenseId ? 'Edit Expense' : 'Add Expense'}</h2>
+              <h2 style={styles.title}>
+                {editingExpenseId ? 'Edit Expense' : 'Add Expense'}
+              </h2>
 
               {editingExpenseId && (
                 <p style={{ color: T.gold, fontWeight: 600 }}>
@@ -591,24 +955,39 @@ export default function CashierDashboard({ profile, handleLogout }) {
                 <div style={styles.grid}>
                   <div style={styles.field}>
                     <label style={styles.label}>Description</label>
+
                     <input
                       style={styles.input}
                       type="text"
                       placeholder="Example: Station supplies"
                       value={description}
-                      onChange={(event) => setDescription(event.target.value)}
+                      onChange={(event) =>
+                        setDescription(event.target.value)
+                      }
                       required
                     />
                   </div>
 
-                  {moneyField('Amount (RM)', expenseAmount, setExpenseAmount, { min: '0.01', placeholder: 'Example: 25', required: true })}
+                  {moneyField(
+                    'Amount (RM)',
+                    expenseAmount,
+                    setExpenseAmount,
+                    {
+                      min: '0.01',
+                      placeholder: 'Example: 25',
+                      required: true,
+                    }
+                  )}
 
                   <div style={styles.field}>
                     <label style={styles.label}>Category</label>
+
                     <select
                       style={styles.input}
                       value={expenseCategory}
-                      onChange={(event) => setExpenseCategory(event.target.value)}
+                      onChange={(event) =>
+                        setExpenseCategory(event.target.value)
+                      }
                     >
                       <option value="General">General</option>
                       <option value="Food">Food</option>
@@ -621,25 +1000,46 @@ export default function CashierDashboard({ profile, handleLogout }) {
 
                   <div style={styles.field}>
                     <label style={styles.label}>Payment Method</label>
+
                     <select
                       style={styles.input}
                       value={paymentMethod}
-                      onChange={(event) => setPaymentMethod(event.target.value)}
+                      onChange={(event) =>
+                        setPaymentMethod(event.target.value)
+                      }
                     >
                       {PAYMENT_METHODS.map((item) => (
-                        <option key={item.value} value={item.value}>{item.label}</option>
+                        <option
+                          key={item.value}
+                          value={item.value}
+                        >
+                          {item.label}
+                        </option>
                       ))}
                     </select>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
                   <button
                     type="submit"
-                    style={{ ...styles.button, ...(busy ? styles.disabled : {}) }}
+                    style={{
+                      ...styles.button,
+                      ...(busy ? styles.disabled : {}),
+                    }}
                     disabled={busy}
                   >
-                    {busy ? 'Saving...' : editingExpenseId ? 'Update Expense' : 'Add Expense'}
+                    {busy
+                      ? 'Saving...'
+                      : editingExpenseId
+                        ? 'Update Expense'
+                        : 'Add Expense'}
                   </button>
 
                   {editingExpenseId && (
@@ -656,16 +1056,35 @@ export default function CashierDashboard({ profile, handleLogout }) {
               </form>
             </section>
 
+            {/* CURRENT SHIFT EXPENSES */}
             <section style={styles.card}>
-              <h2 style={styles.title}>Current Shift Expenses</h2>
+              <h2 style={styles.title}>
+                Current Shift Expenses
+              </h2>
 
               <div style={styles.summary}>
-                <div>Total Expenses: <strong>{money(totalExpenses)}</strong></div>
-                <div>Cash Expenses: <strong>{money(cashExpenses)}</strong></div>
-                <div>Non-Cash Expenses: <strong>{money(totalExpenses - cashExpenses)}</strong></div>
+                <div>
+                  Total Expenses:{' '}
+                  <strong>{money(totalExpenses)}</strong>
+                </div>
+
+                <div>
+                  Cash Expenses:{' '}
+                  <strong>{money(cashExpenses)}</strong>
+                </div>
+
+                <div>
+                  Non-Cash Expenses:{' '}
+                  <strong>
+                    {money(totalExpenses - cashExpenses)}
+                  </strong>
+                </div>
               </div>
 
-              <ExpenseCategoryChart expenses={expenses} total={totalExpenses} />
+              <ExpenseCategoryChart
+                expenses={expenses}
+                total={totalExpenses}
+              />
 
               {expenses.length === 0 ? (
                 <p>No expenses recorded for this shift yet.</p>
@@ -685,14 +1104,32 @@ export default function CashierDashboard({ profile, handleLogout }) {
                     <tbody>
                       {expenses.map((item) => (
                         <tr key={item.id}>
-                          <td style={styles.td}>{item.description}</td>
-                          <td style={styles.td}>{item.category}</td>
                           <td style={styles.td}>
-                            {PAYMENT_METHODS.find((method) => method.value === item.payment_method)?.label || item.payment_method || 'Cash'}
+                            {item.description}
                           </td>
-                          <td style={styles.td}>{money(item.amount)}</td>
+
                           <td style={styles.td}>
-                            <div style={{ display: 'flex', gap: 8 }}>
+                            {item.category}
+                          </td>
+
+                          <td style={styles.td}>
+                            {PAYMENT_METHODS.find(
+                              (method) =>
+                                method.value === item.payment_method
+                            )?.label || item.payment_method || 'Cash'}
+                          </td>
+
+                          <td style={styles.td}>
+                            {money(item.amount)}
+                          </td>
+
+                          <td style={styles.td}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                gap: 8,
+                              }}
+                            >
                               <button
                                 type="button"
                                 onClick={() => startEditExpense(item)}
@@ -729,43 +1166,211 @@ export default function CashierDashboard({ profile, handleLogout }) {
               )}
             </section>
 
+            {/* NEW CLOSE SHIFT */}
             <section style={styles.card}>
               <h2 style={styles.title}>Close Shift</h2>
-              <p>Enter the sales totals from the POS system and count the actual cash in the drawer.</p>
+
+              <p>
+                Enter the sales totals from the POS system and
+                payment reports. Enter each transaction category
+                only once.
+              </p>
 
               <form onSubmit={closeShift}>
+                {/* COUNTER SALES */}
+                <h3 style={styles.sectionHeading}>
+                  1. Counter Sales
+                </h3>
+
                 <div style={styles.grid}>
-                  {moneyField('Cash Sales (RM)', cashSales, setCashSales)}
-                  {moneyField('Card Sales (RM)', cardSales, setCardSales)}
-                  {moneyField('E-Wallet Sales (RM)', ewalletSales, setEwalletSales)}
-                  {moneyField('Other Sales (RM)', othersSales, setOthersSales)}
-                  {moneyField('Actual Cash Counted (RM)', actualCash, setActualCash, { placeholder: 'Enter counted cash', required: true })}
+                  {moneyField(
+                    'Cash Sales at Counter (RM)',
+                    counterCashSales,
+                    setCounterCashSales
+                  )}
+
+                  {moneyField(
+                    'Card Sales at Counter (RM)',
+                    counterCardSales,
+                    setCounterCardSales
+                  )}
                 </div>
 
-                <div style={styles.summary}>
-                  <div>Opening Cash: <strong>{money(shift.opening_cash)}</strong></div>
-                  <div>Cash Expenses: <strong>{money(cashExpenses)}</strong></div>
-                  <div>Formula: Opening Cash + Cash Sales - Cash Expenses</div>
-                  <div>
-                    Expected Cash: <strong>
-                      {money(Number(shift.opening_cash || 0) + Number(cashSales || 0) - cashExpenses)}
-                    </strong>
+                {/* PUMP SALES */}
+                <h3 style={styles.sectionHeading}>
+                  2. Pump Sales
+                </h3>
+
+                <div style={styles.grid}>
+                  {moneyField(
+                    'Card at Pump (RM)',
+                    pumpCardSales,
+                    setPumpCardSales
+                  )}
+
+                  {moneyField(
+                    'Setel at Pump (RM)',
+                    pumpSetelSales,
+                    setPumpSetelSales
+                  )}
+                </div>
+
+                {/* OTHER SALES */}
+                <h3 style={styles.sectionHeading}>
+                  3. Other Sales
+                </h3>
+
+                <div style={styles.grid}>
+                  {moneyField(
+                    'Other Sales (RM)',
+                    otherSales,
+                    setOtherSales
+                  )}
+                </div>
+
+                {/* TOTAL SALES */}
+                <div style={styles.totalBox}>
+                  <div
+                    style={{
+                      fontSize: 14,
+                      opacity: 0.85,
+                    }}
+                  >
+                    TOTAL SALES
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: 30,
+                      fontWeight: 800,
+                      marginTop: 5,
+                    }}
+                  >
+                    {money(totalSales)}
+                  </div>
+
+                  <div
+                    style={{
+                      fontSize: 12,
+                      marginTop: 8,
+                      opacity: 0.8,
+                    }}
+                  >
+                    Counter Cash + Counter Card + Pump Card
+                    + Pump Setel + Other Sales
                   </div>
                 </div>
 
-                <div style={{ ...styles.field, marginTop: 16 }}>
-                  <label style={styles.label}>Closing Notes (Optional)</label>
+                {/* CASH RECONCILIATION */}
+                <h3 style={styles.sectionHeading}>
+                  4. Cash Reconciliation
+                </h3>
+
+                <div style={styles.grid}>
+                  {moneyField(
+                    'Actual Cash Counted (RM)',
+                    actualCash,
+                    setActualCash,
+                    {
+                      placeholder: 'Enter counted cash',
+                      required: true,
+                    }
+                  )}
+                </div>
+
+                <div style={styles.summary}>
+                  <div>
+                    Opening Cash:{' '}
+                    <strong>{money(shift.opening_cash)}</strong>
+                  </div>
+
+                  <div>
+                    Counter Cash Sales:{' '}
+                    <strong>{money(previewCounterCash)}</strong>
+                  </div>
+
+                  <div>
+                    Cash Expenses:{' '}
+                    <strong>{money(cashExpenses)}</strong>
+                  </div>
+
+                  <div>
+                    Formula: Opening Cash + Counter Cash Sales
+                    - Cash Expenses
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 10,
+                      fontSize: 18,
+                    }}
+                  >
+                    Expected Cash:{' '}
+                    <strong>{money(expectedCash)}</strong>
+                  </div>
+
+                  {actualCash !== '' && (
+                    <>
+                      <div>
+                        Actual Cash:{' '}
+                        <strong>{money(actualCash)}</strong>
+                      </div>
+
+                      <div
+                        style={{
+                          fontSize: 18,
+                          marginTop: 8,
+                        }}
+                      >
+                        Cash Difference:{' '}
+                        <strong
+                          style={{
+                            color:
+                              previewDifference < 0
+                                ? '#a4473d'
+                                : previewDifference > 0
+                                  ? '#26734d'
+                                  : T.greenDark,
+                          }}
+                        >
+                          {money(previewDifference)}
+                        </strong>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* NOTES */}
+                <div
+                  style={{
+                    ...styles.field,
+                    marginTop: 16,
+                  }}
+                >
+                  <label style={styles.label}>
+                    Closing Notes (Optional)
+                  </label>
+
                   <textarea
-                    style={{ ...styles.input, minHeight: 85, resize: 'vertical' }}
+                    style={{
+                      ...styles.input,
+                      minHeight: 85,
+                      resize: 'vertical',
+                    }}
                     value={closingNotes}
-                    onChange={(event) => setClosingNotes(event.target.value)}
+                    onChange={(event) =>
+                      setClosingNotes(event.target.value)
+                    }
                     placeholder="Any notes about this shift..."
                   />
                 </div>
 
                 <button
                   type="submit"
-                  style={{ ...styles.dangerButton, ...(busy ? styles.disabled : {}) }}
+                  style={{
+                    ...styles.dangerButton,
+                    ...(busy ? styles.disabled : {}),
+                  }}
                   disabled={busy}
                 >
                   {busy ? 'Closing Shift...' : 'Close Shift'}
@@ -775,6 +1380,7 @@ export default function CashierDashboard({ profile, handleLogout }) {
           </>
         )}
 
+        {/* RECENT SHIFT HISTORY */}
         <section style={styles.card}>
           <h2 style={styles.title}>Recent Shift History</h2>
 
@@ -796,14 +1402,39 @@ export default function CashierDashboard({ profile, handleLogout }) {
                 <tbody>
                   {history.map((item) => (
                     <tr key={item.id}>
-                      <td style={styles.td}>{item.shift_date}</td>
-                      <td style={{ ...styles.td, textTransform: 'capitalize' }}>{item.shift_type}</td>
-                      <td style={styles.td}>{money(item.opening_cash)}</td>
                       <td style={styles.td}>
-                        {item.opened_at ? new Date(item.opened_at).toLocaleString() : '-'}
+                        {item.shift_date}
                       </td>
+
+                      <td
+                        style={{
+                          ...styles.td,
+                          textTransform: 'capitalize',
+                        }}
+                      >
+                        {item.shift_type}
+                      </td>
+
                       <td style={styles.td}>
-                        <strong style={{ color: item.status === 'open' ? T.green : T.muted, textTransform: 'uppercase' }}>
+                        {money(item.opening_cash)}
+                      </td>
+
+                      <td style={styles.td}>
+                        {item.opened_at
+                          ? new Date(item.opened_at).toLocaleString()
+                          : '-'}
+                      </td>
+
+                      <td style={styles.td}>
+                        <strong
+                          style={{
+                            color:
+                              item.status === 'open'
+                                ? T.green
+                                : T.muted,
+                            textTransform: 'uppercase',
+                          }}
+                        >
                           {item.status}
                         </strong>
                       </td>
@@ -815,8 +1446,19 @@ export default function CashierDashboard({ profile, handleLogout }) {
           )}
         </section>
 
-        <div style={{ textAlign: 'center', margin: '24px 0', color: T.muted }}>
-          <button type="button" style={styles.secondaryButton} onClick={loadData} disabled={busy}>
+        <div
+          style={{
+            textAlign: 'center',
+            margin: '24px 0',
+            color: T.muted,
+          }}
+        >
+          <button
+            type="button"
+            style={styles.secondaryButton}
+            onClick={loadData}
+            disabled={busy}
+          >
             Refresh Data
           </button>
         </div>
