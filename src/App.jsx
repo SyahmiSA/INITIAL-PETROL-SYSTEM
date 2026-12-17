@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 
@@ -13,11 +14,14 @@ function App() {
   const [profileLoading, setProfileLoading] = useState(false)
 
   const [message, setMessage] = useState('')
+  const [authMode, setAuthMode] = useState('login')
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
 
-  // ===== AUTHENTICATION INITIALIZATION =====
+  // AUTH INITIALIZATION
   useEffect(() => {
     let mounted = true
 
@@ -25,8 +29,6 @@ function App() {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((event, newSession) => {
       if (!mounted) return
-
-      console.log('AUTH EVENT:', event)
 
       setSession(newSession)
       setAuthLoading(false)
@@ -46,26 +48,17 @@ function App() {
       try {
         const { data, error } = await supabase.auth.getSession()
 
+        if (error) throw error
         if (!mounted) return
 
-        if (error) {
-          throw error
-        }
-
         setSession(data.session)
-
       } catch (error) {
         if (!mounted) return
 
-        console.error('SESSION ERROR:', error)
-
         setMessage('Session error: ' + error.message)
         setSession(null)
-
       } finally {
-        if (mounted) {
-          setAuthLoading(false)
-        }
+        if (mounted) setAuthLoading(false)
       }
     }
 
@@ -77,7 +70,7 @@ function App() {
     }
   }, [])
 
-  // ===== GET USER PROFILE =====
+  // LOAD PROFILE
   useEffect(() => {
     let mounted = true
 
@@ -95,39 +88,28 @@ function App() {
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, full_name, role')
+          .select('id, full_name, role, is_approved, approval_status')
           .eq('id', session.user.id)
           .maybeSingle()
 
         if (!mounted) return
-
-        if (error) {
-          throw error
-        }
+        if (error) throw error
 
         if (!data) {
           throw new Error(
-            'No profile found for this account. Please contact the Owner.'
+            'No profile found. Please contact the Owner.'
           )
         }
 
         setProfile(data)
-        setMessage('')
-
-        console.log('PROFILE LOADED:', data)
-
       } catch (error) {
         if (!mounted) return
 
         console.error('PROFILE ERROR:', error)
-
         setProfile(null)
         setMessage('Profile error: ' + error.message)
-
       } finally {
-        if (mounted) {
-          setProfileLoading(false)
-        }
+        if (mounted) setProfileLoading(false)
       }
     }
 
@@ -138,140 +120,257 @@ function App() {
     }
   }, [session?.user?.id])
 
-  // ===== LOGIN =====
+  // LOGIN
   async function handleLogin(e) {
     e.preventDefault()
-
-    if (authLoading) return
 
     setMessage('')
     setAuthLoading(true)
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password
       })
 
-      if (error) {
-        throw error
-      }
+      if (error) throw error
 
       setSession(data.session)
       setPassword('')
-      setMessage('')
-
-      console.log('LOGIN SUCCESS:', data.user?.email)
-
     } catch (error) {
       console.error('LOGIN ERROR:', error)
-
       setMessage('Login failed: ' + error.message)
       setSession(null)
-
     } finally {
       setAuthLoading(false)
     }
   }
 
-  // ===== LOGOUT =====
+  // CASHIER SELF REGISTRATION
+  async function handleSignUp(e) {
+    e.preventDefault()
+    setMessage('')
+
+    if (password.length < 8) {
+      setMessage('Password must contain at least 8 characters.')
+      return
+    }
+
+    if (password !== confirmPassword) {
+      setMessage('Passwords do not match.')
+      return
+    }
+
+    setAuthLoading(true)
+
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim()
+          }
+        }
+      })
+
+      if (error) throw error
+
+      setPassword('')
+      setConfirmPassword('')
+      setFullName('')
+
+      if (data.session) {
+        setSession(data.session)
+        setMessage('')
+      } else {
+        setAuthMode('login')
+        setMessage(
+          'Registration submitted! Please confirm your email if requested. Your account is waiting for Owner approval.'
+        )
+      }
+    } catch (error) {
+      console.error('SIGN UP ERROR:', error)
+      setMessage('Registration failed: ' + error.message)
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  // LOGOUT
   async function handleLogout() {
     setAuthLoading(true)
     setMessage('')
 
     try {
       const { error } = await supabase.auth.signOut()
-
-      if (error) {
-        throw error
-      }
+      if (error) throw error
 
       setSession(null)
       setProfile(null)
-      setProfileLoading(false)
       setPassword('')
+      setConfirmPassword('')
       setEmail('')
-
+      setFullName('')
+      setAuthMode('login')
     } catch (error) {
-      console.error('LOGOUT ERROR:', error)
-
       setMessage('Logout error: ' + error.message)
-
     } finally {
       setAuthLoading(false)
     }
   }
 
-  // ===== LOADING SCREEN =====
+  // LOADING
   if (authLoading || profileLoading) {
     return (
       <div style={styles.center}>
         <h2>Loading...</h2>
-
         <p>Please wait while we prepare your account.</p>
       </div>
     )
   }
 
-  // ===== LOGIN PAGE =====
+  // LOGIN AND SIGN UP
   if (!session) {
     return (
       <div style={styles.loginBackground}>
-        <form style={styles.loginCard} onSubmit={handleLogin}>
+        <form
+          style={styles.loginCard}
+          onSubmit={authMode === 'login' ? handleLogin : handleSignUp}
+        >
           <h1>PETRONAS STATION</h1>
-
           <p>Management System</p>
 
-          <h2>Welcome Back</h2>
+          {authMode === 'login' ? (
+            <>
+              <h2>Welcome Back</h2>
 
-          <label>Email Address</label>
+              <label>Email Address</label>
+              <input
+                style={styles.input}
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="Enter email"
+                required
+              />
 
-          <input
-            style={styles.input}
-            type="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            placeholder="Enter email"
-            required
-          />
+              <label>Password</label>
+              <input
+                style={styles.input}
+                type="password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="Enter password"
+                required
+              />
 
-          <label>Password</label>
+              {message && <p style={styles.info}>{message}</p>}
 
-          <input
-            style={styles.input}
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            placeholder="Enter password"
-            required
-          />
+              <button style={styles.primaryButton} disabled={authLoading}>
+                {authLoading ? 'Please wait...' : 'LOGIN'}
+              </button>
 
-          {message && (
-            <p style={styles.error}>
-              {message}
-            </p>
+              <small style={styles.centerText}>
+                Don't have an account?
+              </small>
+
+              <button
+                type="button"
+                style={styles.secondaryButton}
+                onClick={() => {
+                  setMessage('')
+                  setAuthMode('signup')
+                }}
+              >
+                CREATE CASHIER ACCOUNT
+              </button>
+
+              <small style={styles.centerText}>
+                Authorised staff only
+              </small>
+            </>
+          ) : (
+            <>
+              <h2>Create Cashier Account</h2>
+
+              <p style={styles.muted}>
+                New accounts require Owner approval before access.
+              </p>
+
+              <label>Full Name</label>
+              <input
+                style={styles.input}
+                value={fullName}
+                onChange={e => setFullName(e.target.value)}
+                placeholder="Enter full name"
+                required
+              />
+
+              <label>Email Address</label>
+              <input
+                style={styles.input}
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="Enter email"
+                required
+              />
+
+              <label>Password (minimum 8 characters)</label>
+              <input
+                style={styles.input}
+                type="password"
+                minLength={8}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="Create password"
+                required
+              />
+
+              <label>Confirm Password</label>
+              <input
+                style={styles.input}
+                type="password"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                placeholder="Confirm password"
+                required
+              />
+
+              {message && <p style={styles.error}>{message}</p>}
+
+              <button style={styles.primaryButton} disabled={authLoading}>
+                {authLoading ? 'Creating account...' : 'SIGN UP'}
+              </button>
+
+              <small style={styles.centerText}>
+                Already have an account?
+              </small>
+
+              <button
+                type="button"
+                style={styles.secondaryButton}
+                onClick={() => {
+                  setMessage('')
+                  setAuthMode('login')
+                }}
+              >
+                BACK TO LOGIN
+              </button>
+            </>
           )}
-
-          <button style={styles.primaryButton} disabled={authLoading}>
-            {authLoading ? 'Logging in...' : 'LOGIN'}
-          </button>
-
-          <small>Authorised staff only</small>
         </form>
       </div>
     )
   }
 
-  // ===== PROFILE ERROR =====
+  // PROFILE ERROR
   if (!profile) {
     return (
       <div style={styles.center}>
         <h2>Unable to load profile</h2>
-
-        <p>
-          {message || 'Unable to retrieve account profile.'}
-        </p>
-
+        <p>{message || 'Unable to retrieve account profile.'}</p>
         <button style={styles.logoutButton} onClick={handleLogout}>
           LOGOUT
         </button>
@@ -279,17 +378,7 @@ function App() {
     )
   }
 
-  // ===== CASHIER DASHBOARD =====
-  if (profile.role === 'cashier') {
-    return (
-      <CashierDashboard
-        profile={profile}
-        handleLogout={handleLogout}
-      />
-    )
-  }
-
-  // ===== OWNER DASHBOARD =====
+  // OWNER
   if (profile.role === 'owner') {
     return (
       <OwnerDashboard
@@ -299,11 +388,51 @@ function App() {
     )
   }
 
-  // ===== UNAUTHORISED ROLE =====
+  // CASHIER APPROVAL CHECK
+  if (profile.role === 'cashier' && !profile.is_approved) {
+    const rejected = profile.approval_status === 'rejected'
+
+    return (
+      <div style={styles.center}>
+        <div style={styles.pendingCard}>
+          <h1>
+            {rejected ? 'Registration Rejected' : 'Account Pending'}
+          </h1>
+
+          <p>
+            {rejected
+              ? 'Your registration was not approved. Please contact the station Owner.'
+              : 'Your account has been created successfully and is waiting for Owner approval.'}
+          </p>
+
+          {!rejected && (
+            <p style={styles.muted}>
+              You will be able to access the Cashier Dashboard after approval.
+            </p>
+          )}
+
+          <button style={styles.logoutButton} onClick={handleLogout}>
+            LOGOUT
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  // APPROVED CASHIER
+  if (profile.role === 'cashier') {
+    return (
+      <CashierDashboard
+        profile={profile}
+        handleLogout={handleLogout}
+      />
+    )
+  }
+
+  // UNAUTHORISED
   return (
     <div style={styles.center}>
       <h2>Unauthorised account role.</h2>
-
       <button style={styles.logoutButton} onClick={handleLogout}>
         LOGOUT
       </button>
@@ -311,15 +440,106 @@ function App() {
   )
 }
 
-// ===== APP STYLES =====
 const styles = {
-  center: { minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', fontFamily: font, color: T.ink, padding: 20, textAlign: 'center', background: T.cream },
-  loginBackground: { minHeight: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: `radial-gradient(circle at 20% 15%, #dcebdd 0, transparent 45%), radial-gradient(circle at 85% 90%, #ead9b3 0, transparent 40%), ${T.cream}`, fontFamily: font, padding: 20 },
-  loginCard: { background: T.card, padding: '40px 36px', borderRadius: 28, width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left', border: `1px solid ${T.line}`, boxShadow: '0 20px 50px rgba(47, 90, 65, 0.15)' },
-  input: { padding: '13px 14px', border: '1.5px solid #cfdcc9', borderRadius: 12, fontSize: 15, marginBottom: 10, width: '100%' },
-  primaryButton: { padding: 14, marginTop: 8, background: T.green, color: T.card, border: 'none', borderRadius: 12, fontWeight: 700, letterSpacing: 1 },
-  logoutButton: { padding: '12px 22px', marginTop: 14, background: T.greenDark, color: T.card, border: 'none', borderRadius: 12, fontWeight: 700 },
-  error: { color: '#8a2f27', background: '#f6dedb', padding: 10, borderRadius: 10, fontSize: 14 }
+  center: {
+    minHeight: '100vh',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: 'center',
+    fontFamily: font,
+    color: T.ink,
+    padding: 20,
+    textAlign: 'center',
+    background: T.cream
+  },
+  loginBackground: {
+    minHeight: '100vh',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    background: `radial-gradient(circle at 20% 15%, #dcebdd 0, transparent 45%), radial-gradient(circle at 85% 90%, #ead9b3 0, transparent 40%), ${T.cream}`,
+    fontFamily: font,
+    padding: 20
+  },
+  loginCard: {
+    background: T.card,
+    padding: '40px 36px',
+    borderRadius: 28,
+    width: '100%',
+    maxWidth: 420,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+    textAlign: 'left',
+    border: `1px solid ${T.line}`,
+    boxShadow: '0 20px 50px rgba(47, 90, 65, 0.15)'
+  },
+  input: {
+    padding: '13px 14px',
+    border: '1.5px solid #cfdcc9',
+    borderRadius: 12,
+    fontSize: 15,
+    marginBottom: 10,
+    width: '100%'
+  },
+  primaryButton: {
+    padding: 14,
+    marginTop: 8,
+    background: T.green,
+    color: T.card,
+    border: 'none',
+    borderRadius: 12,
+    fontWeight: 700,
+    letterSpacing: 1
+  },
+  secondaryButton: {
+    padding: 13,
+    background: T.mint,
+    color: T.greenDark,
+    border: `1px solid ${T.line}`,
+    borderRadius: 12,
+    fontWeight: 700
+  },
+  logoutButton: {
+    padding: '12px 22px',
+    marginTop: 14,
+    background: T.greenDark,
+    color: T.card,
+    border: 'none',
+    borderRadius: 12,
+    fontWeight: 700
+  },
+  error: {
+    color: '#8a2f27',
+    background: '#f6dedb',
+    padding: 10,
+    borderRadius: 10,
+    fontSize: 14
+  },
+  info: {
+    color: T.greenDark,
+    background: T.mint,
+    padding: 10,
+    borderRadius: 10,
+    fontSize: 14
+  },
+  muted: {
+    color: T.muted,
+    fontSize: 14
+  },
+  centerText: {
+    textAlign: 'center',
+    marginTop: 8
+  },
+  pendingCard: {
+    background: T.card,
+    padding: 32,
+    borderRadius: 22,
+    maxWidth: 440,
+    border: `1px solid ${T.line}`,
+    boxShadow: T.shadow
+  }
 }
 
 export default App

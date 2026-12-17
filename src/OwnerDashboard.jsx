@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { T, font } from './theme'
+import { exportExpensesWorkbook } from './utils/expenseExcel'
 
 const fmt = (v) =>
   Number(v || 0).toLocaleString('en-MY', {
@@ -9,7 +10,6 @@ const fmt = (v) =>
     maximumFractionDigits: 2
   })
 
-// Legacy total sales calculation
 const saleOf = (c) => {
   if (Number(c.total_sales || 0) > 0) {
     return Number(c.total_sales)
@@ -45,7 +45,6 @@ const getSalesBreakdown = (c) => {
     }
   }
 
-  // Support old closing records
   return {
     counterCash: Number(c.cash_sales || 0),
     counterCard: Number(c.card_sales || 0),
@@ -78,6 +77,7 @@ function OwnerDashboard({ profile, handleLogout }) {
   })
 
   const [cashiers, setCashiers] = useState([])
+  const [pendingCashiers, setPendingCashiers] = useState([])
   const [expenseRecords, setExpenseRecords] = useState([])
   const [closingRecords, setClosingRecords] = useState([])
 
@@ -96,11 +96,12 @@ function OwnerDashboard({ profile, handleLogout }) {
   })
 
   const [saving, setSaving] = useState(false)
+  const [processingApproval, setProcessingApproval] = useState(null)
   const [pageLoading, setPageLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [activePage, setActivePage] = useState('dashboard')
 
-  // ===== LOAD DASHBOARD DATA =====
+  // LOAD DASHBOARD
   const loadDashboard = useCallback(async () => {
     if (!profile || profile.role !== 'owner') return
 
@@ -108,7 +109,6 @@ function OwnerDashboard({ profile, handleLogout }) {
 
     try {
       const now = new Date()
-
       const start = new Date(now)
       start.setHours(0, 0, 0, 0)
 
@@ -137,7 +137,8 @@ function OwnerDashboard({ profile, handleLogout }) {
         supabase
           .from('profiles')
           .select('id', { count: 'exact', head: true })
-          .eq('role', 'cashier'),
+          .eq('role', 'cashier')
+          .eq('approval_status', 'approved'),
 
         supabase
           .from('shifts')
@@ -196,13 +197,13 @@ function OwnerDashboard({ profile, handleLogout }) {
     }
   }, [profile])
 
-  // ===== LOAD CASHIERS =====
+  // LOAD CASHIERS
   const loadCashiers = useCallback(async () => {
     if (!profile || profile.role !== 'owner') return
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, role, created_at')
+      .select('id, full_name, role, created_at, is_approved, approval_status')
       .eq('role', 'cashier')
       .order('created_at', { ascending: false })
 
@@ -214,7 +215,72 @@ function OwnerDashboard({ profile, handleLogout }) {
     setCashiers(data || [])
   }, [profile])
 
-  // ===== LOAD EXPENSE RECORDS =====
+  // LOAD PENDING REGISTRATIONS
+  const loadPendingCashiers = useCallback(async () => {
+    if (!profile || profile.role !== 'owner') return
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, role, created_at, is_approved, approval_status')
+      .eq('role', 'cashier')
+      .eq('approval_status', 'pending')
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      setMessage('Pending registration error: ' + error.message)
+      return
+    }
+
+    setPendingCashiers(data || [])
+  }, [profile])
+
+  // APPROVE OR REJECT REGISTRATION
+  async function handleApproval(userId, approved) {
+    const action = approved ? 'approve' : 'reject'
+
+    const confirmed = window.confirm(
+      approved
+        ? 'Are you sure you want to approve this cashier account?'
+        : 'Are you sure you want to reject this cashier registration?'
+    )
+
+    if (!confirmed) return
+
+    setProcessingApproval(userId)
+    setMessage('')
+
+    try {
+      // Use the set_cashier_status RPC
+      const { error } = await supabase.rpc(
+        'set_cashier_status',
+        {
+          p_user_id: userId,
+          p_status: approved ? 'approved' : 'rejected'
+        }
+      )
+
+      if (error) throw error
+
+      setMessage(
+        approved
+          ? 'Cashier account approved successfully!'
+          : 'Cashier registration rejected successfully!'
+      )
+
+      await Promise.all([
+        loadPendingCashiers(),
+        loadCashiers(),
+        loadDashboard()
+      ])
+    } catch (error) {
+      console.error('APPROVAL ERROR:', error)
+      setMessage(`Unable to ${action} cashier: ${error.message}`)
+    } finally {
+      setProcessingApproval(null)
+    }
+  }
+
+  // LOAD EXPENSE RECORDS
   const loadExpenses = useCallback(async () => {
     if (!profile || profile.role !== 'owner') return
 
@@ -232,7 +298,7 @@ function OwnerDashboard({ profile, handleLogout }) {
     setExpenseRecords(data || [])
   }, [profile])
 
-  // ===== LOAD SHIFT CLOSING REPORTS =====
+  // LOAD SHIFT CLOSING REPORTS
   const loadClosings = useCallback(async () => {
     if (!profile || profile.role !== 'owner') return
 
@@ -305,18 +371,24 @@ function OwnerDashboard({ profile, handleLogout }) {
     }
   }, [profile, cashiers])
 
-  // ===== INITIAL LOAD =====
+  // INITIAL LOAD
   useEffect(() => {
     loadDashboard()
     loadCashiers()
+    loadPendingCashiers()
     loadExpenses()
-  }, [loadDashboard, loadCashiers, loadExpenses])
+  }, [
+    loadDashboard,
+    loadCashiers,
+    loadPendingCashiers,
+    loadExpenses
+  ])
 
   useEffect(() => {
     loadClosings()
   }, [loadClosings])
 
-  // ===== CREATE CASHIER =====
+  // CREATE CASHIER MANUALLY
   async function handleCreateCashier(e) {
     e.preventDefault()
 
@@ -365,9 +437,11 @@ function OwnerDashboard({ profile, handleLogout }) {
 
       setShowAddForm(false)
 
-      await loadCashiers()
-      await loadDashboard()
-      await loadExpenses()
+      await Promise.all([
+        loadCashiers(),
+        loadPendingCashiers(),
+        loadDashboard()
+      ])
     } catch (error) {
       setMessage('Unable to create cashier: ' + error.message)
     } finally {
@@ -375,19 +449,20 @@ function OwnerDashboard({ profile, handleLogout }) {
     }
   }
 
-  // ===== REFRESH ALL DATA =====
+  // REFRESH ALL DATA
   async function handleRefresh() {
     setMessage('')
 
     await Promise.all([
       loadDashboard(),
       loadCashiers(),
+      loadPendingCashiers(),
       loadExpenses(),
       loadClosings()
     ])
   }
 
-  // ===== FILTER EXPENSES =====
+  // FILTER EXPENSES
   const filteredExpenses = expenseRecords.filter(item => {
     const cashierMatch =
       selectedCashier === 'all' ||
@@ -413,14 +488,10 @@ function OwnerDashboard({ profile, handleLogout }) {
         const name = item[field] || fallback
 
         if (!result[name]) {
-          result[name] = {
-            name,
-            total: 0
-          }
+          result[name] = { name, total: 0 }
         }
 
         result[name].total += Number(item.amount || 0)
-
         return result
       }, {})
     ).sort((a, b) => b.total - a.total)
@@ -428,7 +499,70 @@ function OwnerDashboard({ profile, handleLogout }) {
   const categoryBreakdown = groupTotals('category', 'Uncategorized')
   const paymentBreakdown = groupTotals('payment_method', 'cash')
 
-  // ===== FILTER SHIFT CLOSING REPORTS =====
+  // EXPORT FILTERED EXPENSES TO EXCEL (ExcelJS)
+  async function exportExpensesExcel() {
+    if (filteredExpenses.length === 0) {
+      setMessage('No expense records available to export.')
+      return
+    }
+
+    const cashierName =
+      selectedCashier === 'all'
+        ? 'All Cashiers'
+        : cashiers.find(person => person.id === selectedCashier)?.full_name ||
+          'Selected Cashier'
+
+    const data = {
+      startDate: startDate || '',
+      endDate: endDate || '',
+      cashierName,
+      total: Number(filteredExpenseTotal.toFixed(2)),
+
+      rows: filteredExpenses.map(item => {
+        const cashier = cashiers.find(person => person.id === item.created_by)
+
+        return {
+          date: item.created_at,
+          cashier: cashier?.full_name || 'Unknown Cashier',
+          description: item.description || '-',
+          category: item.category || 'Uncategorized',
+          payment: item.payment_method || 'cash',
+          amount: Number(item.amount || 0),
+          ref: item.id || '-'
+        }
+      }),
+
+      categories: categoryBreakdown.map(item => ({
+        name: item.name,
+        total: Number(item.total.toFixed(2))
+      })),
+
+      payments: paymentBreakdown.map(item => ({
+        name: item.name,
+        total: Number(item.total.toFixed(2))
+      }))
+    }
+
+    const safeStart = (startDate || 'all-dates').replaceAll('-', '')
+    const safeEnd = (endDate || 'all-dates').replaceAll('-', '')
+    const safeCashier =
+      selectedCashier === 'all'
+        ? 'All_Cashiers'
+        : cashierName.replace(/[^a-zA-Z0-9_-]/g, '_')
+
+    const fileName =
+      `Expense_Report_${safeStart}_to_${safeEnd}_${safeCashier}.xlsx`
+
+    try {
+      await exportExpensesWorkbook(data, fileName)
+      setMessage('Excel expense report exported successfully!')
+    } catch (error) {
+      console.error('Excel export failed:', error)
+      setMessage('Unable to export Excel report: ' + (error?.message || 'Unknown error'))
+    }
+  }
+
+  // FILTER CLOSING REPORTS
   const filteredClosings = closingRecords.filter(item => {
     const cashierMatch =
       selectedCashier === 'all' ||
@@ -449,7 +583,7 @@ function OwnerDashboard({ profile, handleLogout }) {
 
   const formatMoney = fmt
 
-  // ===== FILTER UI =====
+  // FILTER UI
   const filters = (
     <div style={styles.filterGrid}>
       <div style={styles.filterField}>
@@ -462,17 +596,18 @@ function OwnerDashboard({ profile, handleLogout }) {
         >
           <option value="all">All Cashiers</option>
 
-          {cashiers.map(cashier => (
-            <option key={cashier.id} value={cashier.id}>
-              {cashier.full_name}
-            </option>
-          ))}
+          {cashiers
+            .filter(cashier => cashier.approval_status === 'approved')
+            .map(cashier => (
+              <option key={cashier.id} value={cashier.id}>
+                {cashier.full_name}
+              </option>
+            ))}
         </select>
       </div>
 
       <div style={styles.filterField}>
         <label>Start Date</label>
-
         <input
           style={styles.input}
           type="date"
@@ -483,7 +618,6 @@ function OwnerDashboard({ profile, handleLogout }) {
 
       <div style={styles.filterField}>
         <label>End Date</label>
-
         <input
           style={styles.input}
           type="date"
@@ -494,7 +628,7 @@ function OwnerDashboard({ profile, handleLogout }) {
     </div>
   )
 
-  // ===== EXPENSE BREAKDOWN LIST =====
+  // EXPENSE BREAKDOWN
   const breakdownList = (items, upper) =>
     items.map(item => {
       const percentage =
@@ -530,6 +664,7 @@ function OwnerDashboard({ profile, handleLogout }) {
 
   const navItems = [
     ['dashboard', 'Dashboard'],
+    ['approvals', 'Cashier Approvals'],
     ['cashiers', 'Cashier Management'],
     ['expenses', 'Expense Monitoring'],
     ['closings', 'Shift Closing Report']
@@ -538,13 +673,14 @@ function OwnerDashboard({ profile, handleLogout }) {
   const pageTitle =
     activePage === 'dashboard'
       ? 'Owner Dashboard'
-      : activePage === 'cashiers'
-        ? 'Cashier Management'
-        : activePage === 'expenses'
-          ? 'Expense Monitoring'
-          : 'Shift Closing Report'
+      : activePage === 'approvals'
+        ? 'Cashier Approvals'
+        : activePage === 'cashiers'
+          ? 'Cashier Management'
+          : activePage === 'expenses'
+            ? 'Expense Monitoring'
+            : 'Shift Closing Report'
 
-  // ===== OWNER DASHBOARD UI =====
   return (
     <div style={styles.app}>
       <aside style={styles.sidebar}>
@@ -564,13 +700,13 @@ function OwnerDashboard({ profile, handleLogout }) {
             onClick={() => setActivePage(key)}
           >
             {label}
+            {key === 'approvals' && pendingCashiers.length > 0
+              ? ` (${pendingCashiers.length})`
+              : ''}
           </button>
         ))}
 
-        <button
-          style={styles.navButton}
-          onClick={handleLogout}
-        >
+        <button style={styles.navButton} onClick={handleLogout}>
           Logout
         </button>
       </aside>
@@ -585,7 +721,7 @@ function OwnerDashboard({ profile, handleLogout }) {
           <button
             style={styles.refreshButton}
             onClick={handleRefresh}
-            disabled={pageLoading}
+            disabled={pageLoading || processingApproval !== null}
           >
             {pageLoading ? 'Refreshing...' : 'Refresh Data'}
           </button>
@@ -594,7 +730,7 @@ function OwnerDashboard({ profile, handleLogout }) {
         {message && (
           <p
             style={
-              message.includes('successfully')
+              message.toLowerCase().includes('successfully')
                 ? styles.success
                 : styles.error
             }
@@ -603,26 +739,17 @@ function OwnerDashboard({ profile, handleLogout }) {
           </p>
         )}
 
-        {/* DASHBOARD PAGE */}
+        {/* DASHBOARD */}
         {activePage === 'dashboard' && (
           <>
             <div style={styles.grid}>
+              <StatCard title="Total Sales Today" value={dashboard.sales} />
+              <StatCard title="Expenses Today" value={dashboard.expenses} />
               <StatCard
-                title="Total Sales Today"
-                value={dashboard.sales}
-              />
-
-              <StatCard
-                title="Expenses Today"
-                value={dashboard.expenses}
-              />
-
-              <StatCard
-                title="Total Cashiers"
+                title="Total Approved Cashiers"
                 value={dashboard.cashiers}
                 money={false}
               />
-
               <StatCard
                 title="Active Shifts"
                 value={dashboard.activeShifts}
@@ -640,20 +767,15 @@ function OwnerDashboard({ profile, handleLogout }) {
 
               {pageLoading && <p>Loading records...</p>}
 
-              {!pageLoading &&
-                dashboard.recentShifts.length === 0 && (
-                  <p>No shift records available yet.</p>
-                )}
+              {!pageLoading && dashboard.recentShifts.length === 0 && (
+                <p>No shift records available yet.</p>
+              )}
 
               {dashboard.recentShifts.map(shift => (
                 <div key={shift.id} style={styles.record}>
                   <div>
-                    <strong>
-                      {shift.shift_type?.toUpperCase()}
-                    </strong>
-
+                    <strong>{shift.shift_type?.toUpperCase()}</strong>
                     <p>Date: {shift.shift_date}</p>
-
                     <small>
                       Cashier: {shift.profiles?.full_name || 'Unknown Cashier'}
                     </small>
@@ -675,7 +797,67 @@ function OwnerDashboard({ profile, handleLogout }) {
           </>
         )}
 
-        {/* CASHIER MANAGEMENT PAGE */}
+        {/* CASHIER APPROVALS */}
+        {activePage === 'approvals' && (
+          <section style={styles.panel}>
+            <div style={styles.sectionHeader}>
+              <div>
+                <h2>Pending Cashier Registrations</h2>
+                <p>Review accounts created through the Sign Up page.</p>
+              </div>
+
+              <span style={styles.pendingCount}>
+                {pendingCashiers.length} PENDING
+              </span>
+            </div>
+
+            {pendingCashiers.length === 0 ? (
+              <div style={styles.emptyState}>
+                <h3>No Pending Registrations</h3>
+                <p>
+                  There are currently no new cashier accounts waiting for approval.
+                </p>
+              </div>
+            ) : (
+              pendingCashiers.map(cashier => (
+                <div key={cashier.id} style={styles.approvalCard}>
+                  <div style={styles.approvalInfo}>
+                    <h3>{cashier.full_name}</h3>
+                    <p>
+                      Registered:{' '}
+                      {new Date(cashier.created_at).toLocaleString('en-MY')}
+                    </p>
+                    <span style={styles.pendingTag}>PENDING APPROVAL</span>
+                  </div>
+
+                  <div style={styles.approvalActions}>
+                    <button
+                      style={styles.approveButton}
+                      disabled={processingApproval !== null}
+                      onClick={() => handleApproval(cashier.id, true)}
+                    >
+                      {processingApproval === cashier.id
+                        ? 'Processing...'
+                        : 'Approve'}
+                    </button>
+
+                    <button
+                      style={styles.rejectButton}
+                      disabled={processingApproval !== null}
+                      onClick={() => handleApproval(cashier.id, false)}
+                    >
+                      {processingApproval === cashier.id
+                        ? 'Processing...'
+                        : 'Reject'}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+        )}
+
+        {/* CASHIER MANAGEMENT */}
         {activePage === 'cashiers' && (
           <section style={styles.panel}>
             <div style={styles.sectionHeader}>
@@ -693,14 +875,13 @@ function OwnerDashboard({ profile, handleLogout }) {
             </div>
 
             {showAddForm && (
-              <form
-                style={styles.formBox}
-                onSubmit={handleCreateCashier}
-              >
+              <form style={styles.formBox} onSubmit={handleCreateCashier}>
                 <h3>Register New Cashier</h3>
+                <p>
+                  Cashiers created by the Owner should be automatically approved.
+                </p>
 
                 <label>Full Name</label>
-
                 <input
                   style={styles.input}
                   value={newCashier.full_name}
@@ -714,7 +895,6 @@ function OwnerDashboard({ profile, handleLogout }) {
                 />
 
                 <label>Email</label>
-
                 <input
                   style={styles.input}
                   type="email"
@@ -728,10 +908,7 @@ function OwnerDashboard({ profile, handleLogout }) {
                   required
                 />
 
-                <label>
-                  Temporary Password (minimum 8 characters)
-                </label>
-
+                <label>Temporary Password (minimum 8 characters)</label>
                 <input
                   style={styles.input}
                   type="password"
@@ -746,61 +923,58 @@ function OwnerDashboard({ profile, handleLogout }) {
                   required
                 />
 
-                <button
-                  style={styles.primaryButton}
-                  disabled={saving}
-                >
+                <button style={styles.primaryButton} disabled={saving}>
                   {saving ? 'Creating...' : 'Create Cashier'}
                 </button>
               </form>
             )}
 
-            {cashiers.length === 0 && (
-              <p>No cashiers registered yet.</p>
-            )}
+            {cashiers.length === 0 && <p>No cashiers registered yet.</p>}
 
             {cashiers.map(cashier => (
               <div key={cashier.id} style={styles.record}>
                 <div>
                   <strong>{cashier.full_name}</strong>
-
                   <p>
                     Created:{' '}
                     {new Date(cashier.created_at).toLocaleDateString()}
                   </p>
                 </div>
 
-                <span style={styles.roleTag}>CASHIER</span>
+                <span
+                  style={{
+                    ...styles.roleTag,
+                    ...(cashier.approval_status === 'pending'
+                      ? styles.pendingTag
+                      : cashier.approval_status === 'rejected'
+                        ? styles.rejectedTag
+                        : {})
+                  }}
+                >
+                  {(cashier.approval_status || 'approved').toUpperCase()}
+                </span>
               </div>
             ))}
           </section>
         )}
 
-        {/* EXPENSE MONITORING PAGE */}
+        {/* EXPENSE MONITORING */}
         {activePage === 'expenses' && (
           <section style={styles.panel}>
             <h2>Expense Monitoring</h2>
-
-            <p>
-              View and monitor expenses recorded by all cashiers.
-            </p>
+            <p>View and monitor expenses recorded by all cashiers.</p>
 
             {filters}
 
             <div style={styles.expenseSummary}>
               <span>Total Expenses (Filtered)</span>
-
               <h2>RM {formatMoney(filteredExpenseTotal)}</h2>
-
-              <small>
-                {filteredExpenses.length} expense record(s)
-              </small>
+              <small>{filteredExpenses.length} expense record(s)</small>
             </div>
 
             <div style={styles.breakdownGrid}>
               <div style={styles.breakdownCard}>
                 <h3>Expenses by Category</h3>
-
                 {categoryBreakdown.length === 0
                   ? <p>No category data available.</p>
                   : breakdownList(categoryBreakdown, false)}
@@ -808,21 +982,25 @@ function OwnerDashboard({ profile, handleLogout }) {
 
               <div style={styles.breakdownCard}>
                 <h3>Expenses by Payment Method</h3>
-
                 {paymentBreakdown.length === 0
                   ? <p>No payment data available.</p>
                   : breakdownList(paymentBreakdown, true)}
               </div>
             </div>
 
-            <h3 style={{ marginTop: 30 }}>
-              Expense Records
-            </h3>
+            <div style={styles.sectionHeader}>
+              <h3 style={{ marginTop: 30 }}>Expense Records</h3>
+              <button
+                style={styles.exportButton}
+                onClick={exportExpensesExcel}
+                disabled={filteredExpenses.length === 0}
+              >
+                Export Excel (.xlsx)
+              </button>
+            </div>
 
             {filteredExpenses.length === 0 ? (
-              <p>
-                No expense records found for the selected filters.
-              </p>
+              <p>No expense records found for the selected filters.</p>
             ) : (
               <div style={styles.tableWrapper}>
                 <table style={styles.expenseTable}>
@@ -848,27 +1026,16 @@ function OwnerDashboard({ profile, handleLogout }) {
                           <td style={styles.expenseTd}>
                             {new Date(item.created_at).toLocaleString('en-MY')}
                           </td>
-
                           <td style={styles.expenseTd}>
                             {cashier?.full_name || 'Unknown Cashier'}
                           </td>
-
-                          <td style={styles.expenseTd}>
-                            {item.description}
-                          </td>
-
-                          <td style={styles.expenseTd}>
-                            {item.category || '-'}
-                          </td>
-
+                          <td style={styles.expenseTd}>{item.description}</td>
+                          <td style={styles.expenseTd}>{item.category || '-'}</td>
                           <td style={styles.expenseTd}>
                             {item.payment_method || 'Cash'}
                           </td>
-
                           <td style={styles.expenseTd}>
-                            <strong>
-                              RM {formatMoney(item.amount)}
-                            </strong>
+                            <strong>RM {formatMoney(item.amount)}</strong>
                           </td>
                         </tr>
                       )
@@ -880,42 +1047,31 @@ function OwnerDashboard({ profile, handleLogout }) {
           </section>
         )}
 
-        {/* SHIFT CLOSING REPORT PAGE */}
+        {/* SHIFT CLOSING REPORT */}
         {activePage === 'closings' && (
           <section style={styles.panel}>
             <h2>Shift Closing Report</h2>
-
             <p>
-              Review the sales, expenses and cash reconciliation
-              submitted by each cashier.
+              Review the sales, expenses and cash reconciliation submitted by each cashier.
             </p>
 
             {filters}
 
             <div style={styles.expenseSummary}>
               <span>Total Closing Reports (Filtered)</span>
-
               <h2>{filteredClosings.length}</h2>
-
-              <small>
-                Based on the selected cashier and closing date.
-              </small>
+              <small>Based on the selected cashier and closing date.</small>
             </div>
 
             <div style={styles.breakdownGrid}>
               <SalesMixChart closings={filteredClosings} />
-
               <DailySalesChart closings={filteredClosings} />
             </div>
 
-            <h3 style={{ marginTop: 30 }}>
-              Closing Records
-            </h3>
+            <h3 style={{ marginTop: 30 }}>Closing Records</h3>
 
             {filteredClosings.length === 0 ? (
-              <p>
-                No closing reports found for the selected filters.
-              </p>
+              <p>No closing reports found for the selected filters.</p>
             ) : (
               filteredClosings.map(item => {
                 const shift = item.shift || {}
@@ -925,35 +1081,20 @@ function OwnerDashboard({ profile, handleLogout }) {
                 const metric = (label, value) => (
                   <div style={styles.closingMetric} key={label}>
                     <span>{label}</span>
-
-                    <strong>
-                      RM {formatMoney(value)}
-                    </strong>
+                    <strong>RM {formatMoney(value)}</strong>
                   </div>
                 )
 
                 return (
-                  <div
-                    key={item.id}
-                    style={styles.closingCard}
-                  >
+                  <div key={item.id} style={styles.closingCard}>
                     <div style={styles.closingHeader}>
                       <div>
-                        <h3>
-                          {shift.shift_type?.toUpperCase() || 'SHIFT'}
-                        </h3>
-
+                        <h3>{shift.shift_type?.toUpperCase() || 'SHIFT'}</h3>
                         <p>
-                          Cashier:{' '}
-                          <strong>{item.cashier_name}</strong>
+                          Cashier: <strong>{item.cashier_name}</strong>
                         </p>
-
-                        <small>
-                          Shift Date: {shift.shift_date || '-'}
-                        </small>
-
+                        <small>Shift Date: {shift.shift_date || '-'}</small>
                         <br />
-
                         <small>
                           Closed:{' '}
                           {item.closed_at
@@ -963,16 +1104,11 @@ function OwnerDashboard({ profile, handleLogout }) {
                       </div>
 
                       <div style={styles.closingStatus}>
-                        <span style={styles.closedTag}>
-                          CLOSED
-                        </span>
+                        <span style={styles.closedTag}>CLOSED</span>
                       </div>
                     </div>
 
-                    {/* DETAILED SALES BREAKDOWN */}
-                    <h4 style={styles.subHeading}>
-                      Sales Breakdown
-                    </h4>
+                    <h4 style={styles.subHeading}>Sales Breakdown</h4>
 
                     <div style={styles.closingGrid}>
                       {metric('Counter Cash Sales', sales.counterCash)}
@@ -984,27 +1120,15 @@ function OwnerDashboard({ profile, handleLogout }) {
 
                     <div style={styles.totalSalesBox}>
                       <span>Total Station Sales</span>
-
-                      <h2>
-                        RM {formatMoney(sales.total)}
-                      </h2>
+                      <h2>RM {formatMoney(sales.total)}</h2>
                     </div>
 
-                    {/* CASH RECONCILIATION */}
-                    <h4 style={styles.subHeading}>
-                      Cash Reconciliation
-                    </h4>
+                    <h4 style={styles.subHeading}>Cash Reconciliation</h4>
 
                     <div style={styles.closingGrid}>
                       {metric('Opening Cash', shift.opening_cash)}
-
-                      {metric(
-                        'Cash Expenses / Paid Out',
-                        item.cash_paid_out
-                      )}
-
+                      {metric('Cash Expenses / Paid Out', item.cash_paid_out)}
                       {metric('Expected Cash', item.expected_cash)}
-
                       {metric('Actual Cash', item.actual_cash)}
                     </div>
 
@@ -1020,7 +1144,6 @@ function OwnerDashboard({ profile, handleLogout }) {
                     >
                       <div>
                         <strong>Cash Difference</strong>
-
                         <p>
                           {difference < 0
                             ? 'Cash Shortage'
@@ -1030,15 +1153,12 @@ function OwnerDashboard({ profile, handleLogout }) {
                         </p>
                       </div>
 
-                      <h2>
-                        RM {formatMoney(Math.abs(difference))}
-                      </h2>
+                      <h2>RM {formatMoney(Math.abs(difference))}</h2>
                     </div>
 
                     {item.notes && (
                       <div style={styles.notesBox}>
                         <strong>Cashier Notes</strong>
-
                         <p>{item.notes}</p>
                       </div>
                     )}
@@ -1053,7 +1173,7 @@ function OwnerDashboard({ profile, handleLogout }) {
   )
 }
 
-// ===== TODAY CHART =====
+// TODAY CHART
 function TodayChart({ sales, expenses }) {
   const max = Math.max(sales, expenses, 1)
 
@@ -1070,7 +1190,6 @@ function TodayChart({ sales, expenses }) {
         <div key={name} style={styles.breakdownItem}>
           <div style={styles.breakdownHeader}>
             <strong>{name}</strong>
-
             <strong>RM {fmt(value)}</strong>
           </div>
 
@@ -1087,14 +1206,13 @@ function TodayChart({ sales, expenses }) {
       ))}
 
       <p style={{ marginTop: 16 }}>
-        Net today:{' '}
-        <strong>RM {fmt(sales - expenses)}</strong>
+        Net today: <strong>RM {fmt(sales - expenses)}</strong>
       </p>
     </section>
   )
 }
 
-// ===== SALES MIX CHART =====
+// SALES MIX CHART
 function SalesMixChart({ closings }) {
   const parts = [
     ['Counter Cash', 'counterCash', T.green],
@@ -1105,25 +1223,18 @@ function SalesMixChart({ closings }) {
   ].map(([name, key, color]) => ({
     name,
     color,
-    total: closings.reduce((sum, closing) => {
-      return sum + getSalesBreakdown(closing)[key]
-    }, 0)
+    total: closings.reduce(
+      (sum, closing) => sum + getSalesBreakdown(closing)[key],
+      0
+    )
   }))
 
-  const total = parts.reduce(
-    (sum, part) => sum + part.total,
-    0
-  )
-
+  const total = parts.reduce((sum, part) => sum + part.total, 0)
   let acc = 0
 
   const stops = parts.map(part => {
     const from = acc
-
-    acc += total
-      ? (part.total / total) * 100
-      : 0
-
+    acc += total ? (part.total / total) * 100 : 0
     return `${part.color} ${from}% ${acc}%`
   }).join(', ')
 
@@ -1141,26 +1252,19 @@ function SalesMixChart({ closings }) {
               background: `conic-gradient(${stops})`
             }}
           >
-            <div style={styles.donutHole}>
-              RM {fmt(total)}
-            </div>
+            <div style={styles.donutHole}>RM {fmt(total)}</div>
           </div>
 
           <div>
             {parts.map(part => (
-              <div
-                key={part.name}
-                style={styles.legendItem}
-              >
+              <div key={part.name} style={styles.legendItem}>
                 <span
                   style={{
                     ...styles.dot,
                     background: part.color
                   }}
                 />
-
-                {part.name}:{' '}
-                <strong>RM {fmt(part.total)}</strong>
+                {part.name}: <strong>RM {fmt(part.total)}</strong>
               </div>
             ))}
           </div>
@@ -1170,15 +1274,13 @@ function SalesMixChart({ closings }) {
   )
 }
 
-// ===== DAILY SALES CHART =====
+// DAILY SALES CHART
 function DailySalesChart({ closings }) {
   const byDay = {}
 
   closings.forEach(closing => {
     if (!closing.closed_at) return
-
     const key = dayKey(closing.closed_at)
-
     byDay[key] = (byDay[key] || 0) + saleOf(closing)
   })
 
@@ -1186,10 +1288,7 @@ function DailySalesChart({ closings }) {
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(-14)
 
-  const max = Math.max(
-    ...days.map(([, value]) => value),
-    1
-  )
+  const max = Math.max(...days.map(([, value]) => value), 1)
 
   return (
     <div style={styles.breakdownCard}>
@@ -1211,10 +1310,7 @@ function DailySalesChart({ closings }) {
                   height: `${(value / max) * 100}%`
                 }}
               />
-
-              <small style={styles.barLabel}>
-                {day.slice(5)}
-              </small>
+              <small style={styles.barLabel}>{day.slice(5)}</small>
             </div>
           ))}
         </div>
@@ -1223,20 +1319,17 @@ function DailySalesChart({ closings }) {
   )
 }
 
-// ===== STAT CARD =====
+// STAT CARD
 function StatCard({ title, value, money = true }) {
   return (
     <div style={styles.statCard}>
       <p>{title}</p>
-
-      <h2>
-        {money ? `RM ${fmt(value)}` : value}
-      </h2>
+      <h2>{money ? `RM ${fmt(value)}` : value}</h2>
     </div>
   )
 }
 
-// ===== STYLES =====
+// STYLES
 const styles = {
   app: {
     minHeight: '100vh',
@@ -1356,6 +1449,17 @@ const styles = {
     fontWeight: 700
   },
 
+  exportButton: {
+    padding: '12px 20px',
+    background: '#217346',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: 12,
+    fontWeight: 700,
+    cursor: 'pointer',
+    marginTop: 20
+  },
+
   refreshButton: {
     padding: '12px 20px',
     background: T.mint,
@@ -1464,6 +1568,84 @@ const styles = {
     borderRadius: 20,
     fontSize: 12,
     fontWeight: 700
+  },
+
+  pendingCount: {
+    background: '#f3e6c4',
+    color: '#7a5a14',
+    padding: '9px 14px',
+    borderRadius: 20,
+    fontWeight: 700,
+    fontSize: 12
+  },
+
+  pendingTag: {
+    background: '#f3e6c4',
+    color: '#7a5a14',
+    padding: '6px 12px',
+    borderRadius: 20,
+    fontSize: 12,
+    fontWeight: 700
+  },
+
+  rejectedTag: {
+    background: '#f6dedb',
+    color: '#8a2f27',
+    padding: '6px 12px',
+    borderRadius: 20,
+    fontSize: 12,
+    fontWeight: 700
+  },
+
+  approvalCard: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 18,
+    flexWrap: 'wrap',
+    background: T.cream,
+    border: `1px solid ${T.line}`,
+    borderRadius: 16,
+    padding: 20,
+    marginTop: 16
+  },
+
+  approvalInfo: {
+    flex: 1,
+    minWidth: 200
+  },
+
+  approvalActions: {
+    display: 'flex',
+    gap: 10,
+    flexWrap: 'wrap'
+  },
+
+  approveButton: {
+    padding: '11px 20px',
+    background: T.green,
+    color: T.card,
+    border: 'none',
+    borderRadius: 10,
+    fontWeight: 700
+  },
+
+  rejectButton: {
+    padding: '11px 20px',
+    background: '#f6dedb',
+    color: '#8a2f27',
+    border: 'none',
+    borderRadius: 10,
+    fontWeight: 700
+  },
+
+  emptyState: {
+    textAlign: 'center',
+    padding: 35,
+    marginTop: 18,
+    background: T.cream,
+    borderRadius: 16,
+    border: `1px dashed ${T.line}`
   },
 
   statusTag: {
